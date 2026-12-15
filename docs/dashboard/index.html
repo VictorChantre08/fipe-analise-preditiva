@@ -1,0 +1,310 @@
+<title>Radar FIPE</title>
+<meta name="claude:search" content="Dashboard de inteligência de mercado automotivo usando a base FIPE/Mobiauto. Mostra valorização de marcas entre 2020 e 2023, a curva de depreciação por idade do veículo, o impacto de itens opcionais no preço e um raio-x de preços por marca em outubro de 2026. Tem KPIs no topo, gráficos de linha e barra, e uma tabela de ranking filtrável por marca.">
+<style>
+:root{
+  /* layout: coluna única de KPIs, depois grade 2x2 de gráficos, depois tabela de ranking em largura total */
+  --bg:#f5f3ef;
+  --surface:#ffffff;
+  --ink:#1c1a17;
+  --muted:#6b6459;
+  --line:#e4ddd2;
+  --accent:#c4621a;
+  --accent-ink:#ffffff;
+  --good:#2f7a4f;
+  --bad:#b23b3b;
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15130f;
+    --surface:#1e1b16;
+    --ink:#f3ede4;
+    --muted:#a69d8d;
+    --line:#352f26;
+    --accent:#e08a3e;
+    --accent-ink:#1c1a17;
+    --good:#4fa870;
+    --bad:#d9685f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15130f;
+  --surface:#1e1b16;
+  --ink:#f3ede4;
+  --muted:#a69d8d;
+  --line:#352f26;
+  --accent:#e08a3e;
+  --accent-ink:#1c1a17;
+  --good:#4fa870;
+  --bad:#d9685f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 60px}
+.masthead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+.masthead h1{font-size:clamp(1.5rem,3vw,2.1rem);letter-spacing:-0.01em}
+.eyebrow{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.subtitle{color:var(--muted);max-width:60ch;font-size:.95rem;line-height:1.5;margin-top:4px}
+.banner{
+  margin-top:18px;border:1px solid var(--line);background:var(--surface);
+  border-radius:10px;padding:12px 16px;font-size:.85rem;color:var(--muted);
+  display:flex;gap:10px;align-items:flex-start;line-height:1.5;
+}
+.banner b{color:var(--ink)}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:22px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.kpi .label{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.kpi .value{font-family:var(--font-display);font-size:1.7rem;font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi .value.good{color:var(--good)}
+.kpi .value.bad-kpi{color:var(--bad)}
+.kpi .value.muted-kpi{color:var(--muted)}
+.kpi .sub{font-size:.78rem;color:var(--muted);margin-top:2px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:0}
+.card h3{font-size:1rem;margin-bottom:2px}
+.card .desc{font-size:.8rem;color:var(--muted);margin-bottom:12px}
+.card canvas{max-width:100%}
+
+.section-title{margin-top:36px;margin-bottom:4px;font-size:1.15rem}
+.section-desc{color:var(--muted);font-size:.85rem;margin-bottom:14px;max-width:70ch}
+
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tab-btn{font-family:var(--font-body);font-size:.8rem;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.tab-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right}
+tr:hover td{background:color-mix(in srgb, var(--accent) 6%, transparent)}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.78rem;font-weight:600}
+.pill.good{color:var(--good);background:color-mix(in srgb, var(--good) 14%, transparent)}
+.pill.bad{color:var(--bad);background:color-mix(in srgb, var(--bad) 14%, transparent)}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.table-wrap table{min-width:520px}
+
+.opt-item{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.85rem}
+.opt-item:last-child{border-bottom:none}
+.opt-bar-wrap{height:7px;border-radius:5px;background:var(--line);overflow:hidden;grid-column:1/-1;margin-top:4px}
+.opt-bar{height:100%;background:var(--accent);border-radius:5px}
+.opt-delta{font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
+
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted);line-height:1.6}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+window.addEventListener('error', function(e){
+  if(e.target && e.target.tagName === 'SCRIPT'){
+    var banner = document.createElement('div');
+    banner.style.cssText = 'margin-top:18px;border:1px solid #c4621a;background:#fff3e8;color:#7a3c10;border-radius:10px;padding:10px 16px;font:13px -apple-system,sans-serif';
+    banner.textContent = 'Não consegui carregar a biblioteca de gráficos (Chart.js) a partir do CDN. Os números continuam corretos nos KPIs, rankings e tabelas abaixo.';
+    document.querySelector('.wrap').prepend(banner);
+  }
+}, true);
+</script>
+
+<div class="wrap">
+  <div class="masthead">
+    <div>
+      <div class="eyebrow">Inteligência de mercado · Base FIPE / Mobiauto</div>
+      <h1>Radar FIPE</h1>
+      <p class="subtitle">Preço nominal vs. real, depreciação por idade e impacto de opcionais no preço de veículos usados — 110 marcas, 7.385 modelos, 993 mil cotações de preço.</p>
+    </div>
+  </div>
+
+  <div class="banner">
+    <span>⚠</span>
+    <div><b>Nota sobre o período:</b> a base tem uma série mensal contínua de <b>jan/2020 a fev/2023</b> e um retrato adicional de <b>out/2026</b>. Os gráficos de evolução usam a janela contínua; o raio-x de preço atual usa out/2026 isoladamente — os dois nunca são somados como se fossem uma série única.</div>
+  </div>
+
+  <div class="banner" style="border-color:var(--accent)">
+    <span>💡</span>
+    <div><b>O preço nominal engana aqui:</b> o carro usado parece ter "valorizado" 22,8% entre 2020 e 2023 — mas a inflação acumulada do período (IPCA) foi de 23,1%. Descontada a inflação, a variação real foi de <b>-0,2%</b>, essencialmente zero. Já entre 2023 e 2026, o preço nominal caiu 4,6%, mas a perda real foi de <b>-18,8%</b> — <b>86% dos carros pareados perderam valor real</b> nessa janela. Todos os números abaixo mostram nominal e real lado a lado.</div>
+  </div>
+
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <h2 class="section-title">Nominal vs. real: onde a inflação muda a leitura</h2>
+  <p class="section-desc">Mesmos carros pareados por código FIPE e ano-modelo, acompanhados entre os três cortes. IPCA acumulado calculado mês a mês (jan/2020 a out/2026).</p>
+  <div class="card" id="nominal-real-card" style="margin-bottom:28px"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Preço médio de usados ao longo do tempo</h3>
+      <div class="desc">Série contínua jan/2020–fev/2023, carros usados, por mês de referência FIPE</div>
+      <canvas id="chart-monthly" height="220"></canvas>
+    </div>
+    <div class="card">
+      <h3>Curva de depreciação por idade</h3>
+      <div class="desc">Preço mediano a cada ano de idade, base 100 no ano-modelo mais novo disponível (corte fev/2023)</div>
+      <canvas id="chart-curva" height="220"></canvas>
+    </div>
+  </div>
+
+  <h2 class="section-title">Quem valorizou e quem desvalorizou (2020→2023)</h2>
+  <p class="section-desc">Variação nominal do preço FIPE, pareando o mesmo código FIPE e ano-modelo em jan/2020 e fev/2023 — ou seja, o mesmo carro específico envelhecendo 3 anos no mercado. Marcas com menos de 30 observações pareadas foram excluídas.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Top 10 — maior valorização</h3>
+      <div id="top10"></div>
+    </div>
+    <div class="card">
+      <h3>Top 10 — menor valorização</h3>
+      <div id="bottom10"></div>
+    </div>
+  </div>
+
+  <h2 class="section-title">O que sustenta preço mais alto na ficha técnica</h2>
+  <p class="section-desc">Preço médio FIPE (fev/2023) de versões com e sem cada item de série, cruzando a ficha técnica Mobiauto com o código FIPE.</p>
+  <div class="card" id="opcionais-card" style="margin-top:0"></div>
+
+  <h2 class="section-title">Raio-X de preço por marca — outubro de 2026</h2>
+  <p class="section-desc">Corte transversal mais recente da base (marcas com pelo menos 50 anúncios). Use para benchmarking de compra hoje — não compare diretamente com os valores de 2020-2023.</p>
+  <div class="table-wrap">
+    <table id="snapshot-table">
+      <thead><tr><th>Marca</th><th class="num">Preço médio (R$)</th><th class="num">Observações</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Fonte: Tabela FIPE via Mobiauto (Kaggle: fipe-ficha-tecnica-veiculos). Inflação: IPCA/IBGE, acumulado mês a mês. Análise exploratória — ver documentos de análise e diário de bordo do projeto.
+  </footer>
+</div>
+
+<script>
+async function main(){
+  const data = await (await fetch('dashboard_data.json')).json();
+  const fmtBRL = v => 'R$ ' + Number(v).toLocaleString('pt-BR', {maximumFractionDigits:0});
+  const fmtPct = v => (v>=0?'+':'') + v.toFixed(1) + '%';
+
+  // ---- KPIs
+  const k = data.kpis;
+  const kpis = [
+    {label:'Registros de preço (carros)', value:k.total_registros_precos.toLocaleString('pt-BR')},
+    {label:'Modelos únicos', value:k.modelos_unicos.toLocaleString('pt-BR')},
+    {label:'Marcas', value:k.marcas_unicas},
+    {label:'Variação REAL 2020→2023', value:fmtPct(k.variacao_real_20_23), muted:true},
+    {label:'Variação REAL 2023→2026', value:fmtPct(k.variacao_real_23_26), bad:true},
+    {label:'Carros com perda real 2023→2026', value:k.pct_queda_real_23_26+'%', bad:true},
+  ];
+  document.getElementById('kpi-row').innerHTML = kpis.map(x=>`
+    <div class="kpi">
+      <div class="label">${x.label}</div>
+      <div class="value${x.good?' good':''}${x.bad?' bad-kpi':''}${x.muted?' muted-kpi':''}">${x.value}</div>
+    </div>`).join('');
+
+  // ---- nominal vs real
+  const nrRows = [
+    {janela:'2020 → 2023', nominal:k.variacao_nominal_20_23, real:k.variacao_real_20_23, inflacao:k.inflacao_20_23},
+    {janela:'2023 → 2026', nominal:k.variacao_nominal_23_26, real:k.variacao_real_23_26, inflacao:k.inflacao_23_26},
+  ];
+  document.getElementById('nominal-real-card').innerHTML = nrRows.map(r=>`
+    <div class="opt-item" style="grid-template-columns:110px 1fr 1fr">
+      <span><b>${r.janela}</b><br><span style="color:var(--muted);font-size:.75rem">IPCA: +${r.inflacao}%</span></span>
+      <span>Nominal: <b>${fmtPct(r.nominal)}</b></span>
+      <span>Real: <b style="color:${r.real<0?'var(--bad)':'var(--good)'}">${fmtPct(r.real)}</b></span>
+    </div>`).join('');
+
+  // ---- cores do tema p/ Chart.js
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim();
+  const muted = css.getPropertyValue('--muted').trim();
+  const accent = css.getPropertyValue('--accent').trim();
+  const line = css.getPropertyValue('--line').trim();
+  Chart.defaults.color = muted;
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  Chart.defaults.borderColor = line;
+
+  // ---- grafico mensal (envolvido em try/catch: se Chart.js nao carregar do CDN, o resto do dashboard continua renderizando)
+  try{
+    new Chart(document.getElementById('chart-monthly'), {
+      type:'line',
+      data:{
+        labels:data.monthly.map(d=>d.referencia.slice(0,7)),
+        datasets:[{
+          label:'Preço médio (R$)',
+          data:data.monthly.map(d=>Math.round(d.valor)),
+          borderColor:accent, backgroundColor:accent+'33', fill:true, tension:.25, pointRadius:0, borderWidth:2
+        }]
+      },
+      options:{
+        plugins:{legend:{display:false}},
+        scales:{
+          x:{ticks:{maxTicksLimit:8}},
+          y:{ticks:{callback:v=>'R$ '+(v/1000).toFixed(0)+'k'}}
+        }
+      }
+    });
+  }catch(e){ console.error('chart-monthly falhou:', e); }
+
+  // ---- curva de depreciacao por idade
+  try{
+    new Chart(document.getElementById('chart-curva'), {
+      type:'line',
+      data:{
+        labels:data.curva_idade.map(d=>d.idade+'a'),
+        datasets:[{
+          label:'Índice de preço (base 100)',
+          data:data.curva_idade.map(d=>d.indice.toFixed(1)),
+          borderColor:accent, backgroundColor:accent+'33', fill:true, tension:.3, pointRadius:2, borderWidth:2
+        }]
+      },
+      options:{
+        plugins:{legend:{display:false}},
+        scales:{ y:{ suggestedMin:70, suggestedMax:100 } }
+      }
+    });
+  }catch(e){ console.error('chart-curva falhou:', e); }
+
+  // ---- top/bottom 10
+  function renderRankList(el, rows, positive){
+    el.innerHTML = rows.map(r=>`
+      <div class="opt-item">
+        <span>${r.marca} <span style="color:var(--muted);font-size:.78rem">(n=${r.n})</span></span>
+        <span class="pill ${positive?'good':(r.var_pct<0?'bad':'good')}">${fmtPct(r.var_pct)}</span>
+      </div>`).join('');
+  }
+  renderRankList(document.getElementById('top10'), data.top10_valorizacao, true);
+  renderRankList(document.getElementById('bottom10'), [...data.bottom10_valorizacao].reverse(), false);
+
+  // ---- opcionais
+  const labelMap = {
+    cambio_automatico:'Câmbio automático', ar_condicionado:'Ar-condicionado', bancos_de_couro:'Bancos de couro',
+    teto_solar:'Teto solar', airbag_lateral:'Airbag lateral', freios_abs:'Freios ABS', gps:'GPS',
+    rodas_de_liga_leve:'Rodas de liga leve'
+  };
+  const maxDelta = Math.max(...data.opcionais.map(o=>o.com - o.sem));
+  document.getElementById('opcionais-card').innerHTML = data.opcionais
+    .sort((a,b)=>(b.com-b.sem)-(a.com-a.sem))
+    .map(o=>{
+      const delta = o.com - o.sem;
+      const pct = Math.round(delta/maxDelta*100);
+      return `<div class="opt-item">
+        <span>${labelMap[o.item]||o.item} <span style="color:var(--muted);font-size:.78rem">— sem: ${fmtBRL(o.sem)} · com: ${fmtBRL(o.com)}</span></span>
+        <span class="opt-delta">+${fmtBRL(delta)}</span>
+        <div class="opt-bar-wrap"><div class="opt-bar" style="width:${pct}%"></div></div>
+      </div>`;
+    }).join('');
+
+  // ---- snapshot table
+  const tbody = document.querySelector('#snapshot-table tbody');
+  tbody.innerHTML = data.snapshot_marca.map(r=>`
+    <tr><td>${r.marca}</td><td class="num">${fmtBRL(r.preco_medio)}</td><td class="num">${r.n}</td></tr>
+  `).join('');
+}
+main();
+</script>

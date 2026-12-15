@@ -1,5 +1,7 @@
 # Radar FIPE: preço nominal vs. real de carros usados (2020-2026)
 
+**[Abrir o dashboard interativo →](https://victorchantre08.github.io/fipe-analise-preditiva/dashboard/)**
+
 Este projeto usa a base pública da Tabela FIPE (via Mobiauto, [Kaggle:
 fipe-ficha-tecnica-veiculos](https://www.kaggle.com/datasets/caiquedourado/fipe-ficha-tecnica-veiculos))
 para investigar como o preço de carros usados no Brasil se comportou entre
